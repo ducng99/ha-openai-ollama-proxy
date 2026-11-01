@@ -19,7 +19,6 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import (
     CONF_CHAT_MODEL,
     CONF_STT_USE_CHAT_COMPLETIONS,
-    DEFAULT_STT_PROMPT,
     RECOMMENDED_STT_MODEL,
 )
 from .entity import OpenAIBaseLLMEntity
@@ -192,7 +191,7 @@ class OpenAISTTEntity(stt.SpeechToTextEntity, OpenAIBaseLLMEntity):
             if options.get(CONF_STT_USE_CHAT_COMPLETIONS):
                 b64_audio = base64.b64encode(audio_data).decode("utf-8")
                 content: list[dict[str, Any]] = []
-                prompt = options.get(CONF_PROMPT, DEFAULT_STT_PROMPT)
+                prompt = options.get(CONF_PROMPT)
                 if prompt:
                     content.append({"type": "text", "text": prompt})
                 content.append(
@@ -214,12 +213,17 @@ class OpenAISTTEntity(stt.SpeechToTextEntity, OpenAIBaseLLMEntity):
                         stt.SpeechResultState.SUCCESS,
                     )
             else:
+                # Omit the prompt parameter entirely when not set so that
+                # compatible servers never receive an empty/null prompt
+                extra_params: dict[str, Any] = {}
+                if prompt := options.get(CONF_PROMPT):
+                    extra_params["prompt"] = prompt
                 response = await client.audio.transcriptions.create(
                     model=options.get(CONF_CHAT_MODEL, RECOMMENDED_STT_MODEL),
                     file=(f"a.{metadata.format.value}", audio_data),
                     response_format="json",
                     language=metadata.language.split("-")[0],
-                    prompt=options.get(CONF_PROMPT, DEFAULT_STT_PROMPT),
+                    **extra_params,
                 )
                 if response.text:
                     return stt.SpeechResult(

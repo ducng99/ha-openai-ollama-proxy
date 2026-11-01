@@ -268,27 +268,19 @@ class OpenAISubentryFlowHandler(ConfigSubentryFlow):
         step_schema: VolDictType = {
             vol.Optional(
                 CONF_MAX_TOKENS,
-                description={
-                    "suggested_value": options.get(CONF_MAX_TOKENS)
-                },
+                description={"suggested_value": options.get(CONF_MAX_TOKENS)},
             ): int,
             vol.Optional(
                 CONF_TOP_P,
-                description={
-                    "suggested_value": options.get(CONF_TOP_P)
-                },
+                description={"suggested_value": options.get(CONF_TOP_P)},
             ): NumberSelector(NumberSelectorConfig(min=0, max=1, step=0.05)),
             vol.Optional(
                 CONF_TEMPERATURE,
-                description={
-                    "suggested_value": options.get(CONF_TEMPERATURE)
-                },
+                description={"suggested_value": options.get(CONF_TEMPERATURE)},
             ): NumberSelector(NumberSelectorConfig(min=0, max=2, step=0.05)),
             vol.Optional(
                 CONF_REASONING_EFFORT,
-                description={
-                    "suggested_value": options.get(CONF_REASONING_EFFORT)
-                },
+                description={"suggested_value": options.get(CONF_REASONING_EFFORT)},
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[
@@ -383,8 +375,13 @@ class OpenAISubentrySTTFlowHandler(ConfigSubentryFlow):
             {
                 vol.Optional(
                     CONF_PROMPT,
+                    # Only suggest the default prompt for new subentries; on
+                    # reconfigure show what is stored so a deleted prompt
+                    # stays deleted
                     description={
-                        "suggested_value": options.get(CONF_PROMPT, DEFAULT_STT_PROMPT)
+                        "suggested_value": options.get(
+                            CONF_PROMPT, DEFAULT_STT_PROMPT if self._is_new else ""
+                        )
                     },
                 ): TextSelector(
                     TextSelectorConfig(multiline=True, type=TextSelectorType.TEXT)
@@ -400,6 +397,11 @@ class OpenAISubentrySTTFlowHandler(ConfigSubentryFlow):
         )
 
         if user_input is not None:
+            # An empty prompt means "no prompt": drop the key entirely so it
+            # does not come back as the default suggestion on reconfigure
+            if not user_input.get(CONF_PROMPT):
+                user_input.pop(CONF_PROMPT, None)
+                options.pop(CONF_PROMPT, None)
             options.update(user_input)
             if not errors:
                 if self._is_new:
